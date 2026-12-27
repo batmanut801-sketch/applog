@@ -7,6 +7,9 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
+// Async-signal-safe write loop (used by the log writer and crash handlers).
+void ALRawWrite(int fd, const char *buf, size_t len);
+
 // Write one line to the log file (adds timestamp).
 // If mirror is YES, the line is also written to the original stderr (shows in Console).
 void ALWriteLine(const char *msg, size_t len, BOOL mirror);
@@ -38,4 +41,5 @@ void ALSetupStdioRedirect(void);
 void ALInstallCrashHandlers(void);
 void ALInstallNetworkHooks(void);
 void ALInstallUIHooks(void);
+void ALInstallLifecycleObservers(void);
 void ALScheduleOverlayIfEnabled(void);

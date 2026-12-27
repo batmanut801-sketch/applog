@@ -13,6 +13,12 @@
 static NSUncaughtExceptionHandler *gPrevExceptionHandler = NULL;
 static volatile sig_atomic_t gCrashEntered = 0;
 
+static void ALWriteCrashLine(int fd, const char *text) {
+    if (fd < 0 || text == NULL) return;
+    ALRawWrite(fd, text, strlen(text));
+    ALRawWrite(fd, "\n", 1);
+}
+
 static const char *ALSignalName(int sig) {
     switch (sig) {
         case SIGSEGV: return "SIGSEGV";
@@ -59,31 +65,28 @@ static void ALHandleSignal(int sig, siginfo_t *info, void *ucontext) {
     }
     gCrashEntered = 1;
 
-    char head[192];
-    int hn = snprintf(head, sizeof(head), "===== CRASH: signal %s (%d) =====", ALSignalName(sig), sig);
-    if (hn > 0) {
-        size_t n = (size_t)hn < sizeof(head) ? (size_t)hn : sizeof(head) - 1;
-        if (gLogFd >= 0) { ALRawWriteForCrash(gLogFd, head, n); }
-        if (gOrigStdErr >= 0) { ALRawWriteForCrash(gOrigStdErr, head, n); }
-    }
+    char line[256];
+    snprintf(line, sizeof(line), "===== CRASH: signal %s (%d) =====", ALSignalName(sig), sig);
+    ALWriteCrashLine(gLogFd, line);
+    ALWriteCrashLine(gOrigStdErr, line);
+
     if (info != NULL) {
-        char addr[128];
-        int an = snprintf(addr, sizeof(addr), "Fault address: %p", info->si_addr);
-        if (an > 0) {
-            size_t n = (size_t)an < sizeof(addr) ? (size_t)an : sizeof(addr) - 1;
-            if (gLogFd >= 0) { ALRawWriteForCrash(gLogFd, addr, n); }
-            if (gOrigStdErr >= 0) { ALRawWriteForCrash(gOrigStdErr, addr, n); }
-        }
+        snprintf(line, sizeof(line), "Fault address: %p", info->si_addr);
+        ALWriteCrashLine(gLogFd, line);
+        ALWriteCrashLine(gOrigStdErr, line);
     }
+    snprintf(line, sizeof(line), "Backtrace (raw addresses until symbols are resolved):");
+    ALWriteCrashLine(gLogFd, line);
+    ALWriteCrashLine(gOrigStdErr, line);
+
     void *frames[64];
     int count = backtrace(frames, 64);
     if (count > 0) {
         if (gLogFd >= 0) backtrace_symbols_fd(frames, count, gLogFd);
         if (gOrigStdErr >= 0) backtrace_symbols_fd(frames, count, gOrigStdErr);
     }
-    const char *tail = "===== END CRASH =====\n";
-    if (gLogFd >= 0) { ALRawWriteForCrash(gLogFd, tail, strlen(tail)); }
-    if (gOrigStdErr >= 0) { ALRawWriteForCrash(gOrigStdErr, tail, strlen(tail)); }
+    ALWriteCrashLine(gLogFd, "===== END CRASH =====");
+    ALWriteCrashLine(gOrigStdErr, "===== END CRASH =====");
 
     // Re-raise with the default handler so the system still records the crash.
     struct sigaction sa;
