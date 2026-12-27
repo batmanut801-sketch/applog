@@ -9,7 +9,8 @@ SDK    := $(shell xcrun --sdk iphoneos --show-sdk-path)
 CC     := xcrun --sdk iphoneos clang
 MIN_IOS := 15.0
 
-SRC := Sources/AppLog.m Sources/AppLogHooks.m Sources/AppLogOverlay.m
+SRC := Sources/AppLog.m Sources/AppLogCrash.m Sources/AppLogHooks.m Sources/AppLogOverlay.m
+HDR := Sources/AppLog.h
 
 CFLAGS := -arch arm64 -miphoneos-version-min=$(MIN_IOS) -isysroot $(SDK) \
           -fobjc-arc -O2 -Wall -Wno-deprecated-declarations
@@ -23,7 +24,7 @@ LDFLAGS := -arch arm64 -miphoneos-version-min=$(MIN_IOS) -isysroot $(SDK) \
 
 all: $(OUT)
 
-$(OUT): $(SRC) Sources/AppLog.h
+$(OUT): $(SRC) $(HDR)
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $(OUT)
 	@echo "Built $(OUT)"

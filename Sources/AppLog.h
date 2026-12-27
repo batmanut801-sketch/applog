@@ -15,7 +15,15 @@ void ALWriteLine(const char *msg, size_t len, BOOL mirror);
 void ALLog(NSString *fmt, ...);
 void ALLogString(NSString *s);
 
-// Config accessors.
+// Globals shared between source files.
+extern int gLogFd;
+extern int gOrigStdErr;
+extern BOOL gNetworkEnabled;
+extern BOOL gUIEnabled;
+extern BOOL gOverlayEnabled;
+extern NSString *gLogPath;
+
+// Config accessors (safe to call from any file).
 BOOL ALIsNetworkEnabled(void);
 BOOL ALIsUIEnabled(void);
 BOOL ALIsOverlayEnabled(void);
@@ -25,7 +33,9 @@ NSString *ALLogFilePath(void);
 void ALSwizzleInstance(Class cls, SEL origSel, SEL newSel);
 void ALSwizzleClassMethod(Class cls, SEL origSel, SEL newSel);
 
-// Installed by AppLogHooks.m / AppLogOverlay.m.
+// Implemented in AppLog.m / AppLogCrash.m / AppLogHooks.m / AppLogOverlay.m.
+void ALSetupStdioRedirect(void);
+void ALInstallCrashHandlers(void);
 void ALInstallNetworkHooks(void);
 void ALInstallUIHooks(void);
 void ALScheduleOverlayIfEnabled(void);
