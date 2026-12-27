@@ -36,7 +36,7 @@ NSString *ALLogFilePath(void) { return gLogPath; }
 
 #pragma mark - Low level helpers
 
-static void ALRawWrite(int fd, const char *buf, size_t len) {
+void ALRawWrite(int fd, const char *buf, size_t len) {
     if (fd < 0 || buf == NULL) return;
     while (len > 0) {
         ssize_t n = write(fd, buf, len);
@@ -258,7 +258,7 @@ static void AppLogInit(void) {
 
             if (gNetworkEnabled) ALInstallNetworkHooks();
             if (gUIEnabled) ALInstallUIHooks();
-            [ALInstallLifecycleObservers] ;
+            ALInstallLifecycleObservers();
         } @catch (NSException *e) {
             // Never let the logger crash the host app.
         }
