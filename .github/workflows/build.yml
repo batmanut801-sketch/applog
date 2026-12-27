@@ -43,13 +43,17 @@ jobs:
           otool -hv "$BIN"
           echo '--- LC_BUILD_VERSION (min iOS) ---'
           otool -l "$BIN" | grep -A4 LC_BUILD_VERSION
+          otool -l "$BIN" | grep -A4 LC_BUILD_VERSION | grep -q 'minos 15.0'
           echo '--- LC_ID_DYLIB (install name) ---'
           otool -l "$BIN" | grep -A3 LC_ID_DYLIB
           otool -l "$BIN" | grep -A3 LC_ID_DYLIB | grep -q '@executable_path/AppLog.dylib'
           echo '--- exported symbols (first 80) ---'
-          nm -gU "$BIN" | sed -n '1,80p'
-          echo '--- AppLog symbols ---'
-          nm -gU "$BIN" | grep -i AppLog | sed -n '1,40p'
+          nm -gU "$BIN" > build/symbols.txt
+          sed -n '1,80p' build/symbols.txt
+          echo '--- AppLog function symbols ---'
+          grep -iE '_AL|AppLog' build/symbols.txt | sed -n '1,40p'
+          grep -q '_ALInstallCrashHandlers' build/symbols.txt
+          echo 'All binary checks passed.'
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
