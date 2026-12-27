@@ -1,0 +1,75 @@
+name: Build AppLog.dylib
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Makefile'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode and iPhoneOS SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          echo "SDK path: $(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "SDK version: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Build AppLog.dylib (arm64, iOS 15+)
+        run: make
+
+      - name: Verify Mach-O binary, load commands and symbols
+        run: |
+          set -euo pipefail
+          BIN=build/AppLog.dylib
+          ls -l "$BIN"
+          file "$BIN"
+          file "$BIN" | grep -q 'Mach-O 64-bit dynamically linked shared library arm64'
+          lipo -info "$BIN"
+          echo '--- linked libraries (otool -L) ---'
+          otool -L "$BIN"
+          echo '--- mach header (otool -hv) ---'
+          otool -hv "$BIN"
+          echo '--- LC_BUILD_VERSION (min iOS) ---'
+          otool -l "$BIN" | grep -A4 LC_BUILD_VERSION
+          echo '--- LC_ID_DYLIB (install name) ---'
+          otool -l "$BIN" | grep -A3 LC_ID_DYLIB
+          otool -l "$BIN" | grep -A3 LC_ID_DYLIB | grep -q '@executable_path/AppLog.dylib'
+          echo '--- exported symbols (first 80) ---'
+          nm -gU "$BIN" | sed -n '1,80p'
+          echo '--- AppLog symbols ---'
+          nm -gU "$BIN" | grep -i AppLog | sed -n '1,40p'
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppLog-dylib
+          path: build/AppLog.dylib
+
+      - name: Publish GitHub Release (tag dylib-1)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: dylib-1
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists, replacing the asset"
+            gh release upload "$TAG" build/AppLog.dylib --clobber
+          else
+            gh release create "$TAG" build/AppLog.dylib \
+              --target "$GITHUB_SHA" \
+              --title "AppLog dylib 1" \
+              --notes "Unsigned arm64 dylib (iOS 15+). Download AppLog.dylib and add it as a dylib / injected library when signing an IPA in LCSign or FlareStore. See the README for install steps and AppLog.cfg keys."
+          fi
+          gh release view "$TAG" --json url,assets
