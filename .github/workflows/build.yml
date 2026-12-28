@@ -61,10 +61,10 @@ jobs:
           name: AppLog-dylib
           path: build/AppLog.dylib
 
-      - name: Publish GitHub Release (tag dylib-1)
+      - name: Publish GitHub Release (tag 1.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: dylib-1
+          TAG: "1.0"
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -73,7 +73,7 @@ jobs:
           else
             gh release create "$TAG" build/AppLog.dylib \
               --target "$GITHUB_SHA" \
-              --title "AppLog dylib 1" \
+              --title "AppLog 1.0 (dylib)" \
               --notes "Unsigned arm64 dylib (iOS 15+). Download AppLog.dylib and add it as a dylib / injected library when signing an IPA in LCSign or FlareStore. See the README for install steps and AppLog.cfg keys."
           fi
           gh release view "$TAG" --json url,assets
